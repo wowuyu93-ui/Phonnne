@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>我的AI聊天伙伴 (第十版)</title>
+
+    <style>
+        /* ================================================== */
+        /*   CSS 代码区 (第十版)                             */
+        /* ================================================== */
+        :root {
+            --wechat-bg: #EDEDED; --primary-green: #07C160; --user-bubble-bg: #95EC69;
+            --white: #FFFFFF; --text-primary: #181818; --text-secondary: #888888;
+            --border-color: #E0E0E0; --link-color: #0C65E4; --danger-color: #FA5151;
+            --base-font-size: 16px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; overflow: hidden; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; background-color: var(--wechat-bg); -webkit-tap-highlight-color: transparent; }
+        
+        .app-container { display: flex; flex-direction: column; height: 100%; width: 100%; max-width: 800px; margin: 0 auto; background-color: var(--wechat-bg); }
+        .page { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+        .hidden { display: none !important; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 200; display: flex; justify-content: center; align-items: center; background-color: rgba(0,0,0,0.6); padding: 20px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; background-color: #F8F8F8; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+        .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .header-avatar { width: 36px; height: 36px; border-radius: 5px; background-color: #ccc; object-fit: cover; }
+        .header-title { font-size: 18px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .header-title .typing-indicator { font-size: 14px; color: var(--text-secondary); font-weight: normal; margin-left: 5px; }
+        .header-icons { display: flex; align-items: center; gap: 15px; }
+        .header-icons .icon { font-size: 24px; cursor: pointer; color: var(--text-primary); }
+        
+        .chat-window { flex-grow: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column-reverse; background-size: cover; background-position: center; transition: background-image 0.3s ease-in-out; }
+        .settings-form { padding: 20px; overflow-y: auto; flex-grow: 1; }
+
+        .message { display: flex; align-items: flex-start; margin-bottom: 20px; max-width: 80%; }
+        .message .avatar { width: 42px; height: 42px; border-radius: 5px; flex-shrink: 0; object-fit: cover; background-color: #fff;}
+        .message .content { padding: 10px 12px; border-radius: 5px; font-size: var(--base-font-size); line-height: 1.5; word-break: break-word; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .message.ai { align-self: flex-start; } .message.ai .avatar { margin-right: 12px; }
+        .message.ai .content { background-color: var(--white); }
+        .message.ai .content::before { content: ''; position: absolute; left: -8px; top: 14px; border: 6px solid transparent; border-right-color: var(--white); border-left: 0; }
+        .message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .message.user .avatar { margin-left: 12px; }
+        .message.user .content { background-color: var(--user-bubble-bg); }
+        .message.user .content::before { content: ''; position: absolute; right: -8px; top: 14px; border: 6px solid transparent; border-left-color: var(--user-bubble-bg); border-right: 0; }
+        .message.error .content { background-color: #FFEBEB; color: var(--danger-color); }
+        
+        .input-area { display: flex; align-items: flex-end; padding: 8px 10px; background-color: #F8F8F8; border-top: 1px solid var(--border-color); flex-shrink: 0; gap: 8px; }
+        .input-area .chat-input { flex-grow: 1; border: none; background-color: var(--white); padding: 10px; border-radius: 5px; font-size: var(--base-font-size); line-height: 1.4; resize: none; max-height: 100px; }
+        .input-area .chat-input:focus { outline: none; }
+        .input-area .action-buttons { display: flex; align-items: center; gap: 8px; }
+        .input-area .send-button-user { padding: 8px 15px; border: none; background-color: #007AFF; color: var(--white); border-radius: 5px; font-size: 14px; cursor: pointer; font-weight: bold; }
+        .input-area .send-button-ai { background: none; border: none; font-size: 32px; cursor: pointer; padding: 0 5px; }
+        .input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .settings-page .header .back-icon { font-size: 20px; cursor: pointer; }
+        .settings-page .form-section { margin-bottom: 25px; }
+        .settings-page .form-section-title { font-size: 14px; color: var(--text-secondary); margin-bottom: 15px; padding-left: 5px; }
+        .settings-page .input-group { margin-bottom: 15px; }
+        .settings-page label { display: block; margin-bottom: 8px; color: var(--text-primary); font-size: 16px; }
+        .settings-page .font-slider-group { display: flex; align-items: center; gap: 15px; }
+        .settings-page .font-slider-group span { color: var(--text-secondary); }
+        .settings-page input[type="range"] { flex-grow: 1; }
+        .settings-page input[type="text"], .settings-page input[type="password"], .settings-page input[type="number"], .settings-page select, .settings-page textarea { width: 100%; padding: 12px; font-size: 16px; background-color: var(--white); border: none; border-bottom: 1px solid var(--border-color); }
+        .settings-page input:focus, .settings-page select:focus, .settings-page textarea:focus { outline: none; border-bottom-color: var(--primary-green); }
+        .avatar-uploader { text-align: center; margin-bottom: 20px; }
+        .avatar-uploader .avatar-preview { width: 80px; height: 80px; border-radius: 50%; background-color: #eee; background-size: cover; background-position: center; margin: 0 auto 10px; border: 2px solid var(--white); box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: pointer; }
+        .avatar-uploader label { color: var(--link-color); cursor: pointer; font-size: 14px; }
+        .personality-input { height: 120px; resize: vertical; border: 1px solid var(--border-color) !important; border-radius: 5px; }
+        .model-selector { display: flex; align-items: center; gap: 10px; }
+        .model-selector select { -webkit-appearance: none; appearance: none; border: 1px solid var(--border-color); border-radius: 5px;}
+        .model-selector button { padding: 12px; border: none; background-color: var(--link-color); color: var(--white); border-radius: 5px; cursor: pointer; }
+        .settings-page .save-settings-btn { width: 100%; padding: 12px; border: none; background-color: var(--primary-green); color: var(--white); border-radius: 5px; font-size: 16px; margin-top: 20px; cursor: pointer; }
+        
+        .memory-modal .modal-content { background-color: var(--white); padding: 20px; border-radius: 8px; width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 20px; }
+        .memory-modal h3 { font-size: 18px; text-align: center; margin-bottom: 10px; }
+        .automation-controls { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border-color); padding: 10px; border-radius: 5px; }
+        .automation-controls .toggle-group { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .automation-controls .freq-group { display: flex; align-items: center; gap: 5px; font-size: 14px; }
+        .automation-controls .freq-group input[type="number"] { width: 50px; padding: 5px; text-align: center; border: 1px solid var(--border-color); border-radius: 3px; }
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { display: none; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary-green); }
+        input:checked + .slider:before { transform: translateX(20px); }
+        .memory-editor textarea { width: 100%; height: 150px; padding: 10px; border: 1px solid var(--border-color); border-radius: 5px; font-size: 14px; resize: vertical; }
+        .manual-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .manual-actions button { padding: 10px; border-radius: 5px; border: 1px solid transparent; font-size: 14px; cursor: pointer; }
+        .manual-actions .btn-summarize { grid-column: 1 / -1; background-color: #E8F5FF; color: var(--link-color); border-color: #B3D7FF; }
+        .manual-actions .btn-cancel { background-color: #F0F0F0; color: var(--text-primary); }
+        .manual-actions .btn-save { background-color: var(--primary-green); color: var(--white); }
+    </style>
+</head>
+<body>
+    <!-- ================================================== -->
+    <!--   HTML 代码区 (第十版)                            -->
+    <!-- ================================================== -->
+    <div class="app-container">
+        <div id="chat-page" class="page">
+            <header class="header">
+                <div class="header-left">
+                    <img id="header-avatar-img" class="header-avatar" alt="avatar">
+                    <h1 id="header-title" class="header-title"></h1>
+                </div>
+                <div class="header-icons">
+                    <span id="clear-chat-icon" class="icon" title="清空对话">🗑️</span>
+                    <span id="memory-icon" class="icon" title="记忆核心">🧠</span>
+                    <span id="settings-icon" class="icon" title="设置">⚙️</span>
+                </div>
+            </header>
+            <main class="chat-window" id="chat-window"></main>
+            <footer class="input-area">
+                <textarea id="chat-input" class="chat-input" placeholder="输入消息..." rows="1"></textarea>
+                <div class="action-buttons">
+                    <button id="send-user-button" class="send-button-user" title="仅发送消息">发送</button>
+                    <button id="send-ai-button" class="send-button-ai" title="发送并请求AI回复">🐑</button>
+                </div>
+            </footer>
+        </div>
+        <div id="settings-page" class="page hidden">
+            <header class="header">
+                <span id="back-to-chat-icon" class="icon back-icon">‹</span>
+                <h1>设置</h1>
+                <div style="width: 24px;"></div>
+            </header>
+            <div class="settings-form">
+                <div class="form-section">
+                    <div class="form-section-title">外观设置</div>
+                    <div class="input-group">
+                        <label for="font-size-slider">字体大小</label>
+                        <div class="font-slider-group">
+                            <span>小</span>
+                            <input type="range" id="font-size-slider" min="12" max="20" step="1">
+                            <span>大</span>
+                        </div>
+                    </div>
+                     <div class="input-group">
+                        <label>聊天背景</label>
+                        <button onclick="document.getElementById('user-background-input-file').click()" class="send-button-user" style="width:100%;">选择背景图片</button>
+                         <input type="file" id="user-background-input-file" accept="image/*" style="display: none;">
+                    </div>
+                </div>
+                <div class="form-section">
+                    <div class="form-section-title">用户设定</div>
+                    <div class="avatar-uploader">
+                        <div id="user-avatar-preview" class="avatar-preview" title="点击设置你的头像"></div>
+                        <label for="user-avatar-input-file">设置我的头像</label>
+                        <input type="file" id="user-avatar-input-file" accept="image/*" style="display: none;">
+                    </div>
+                    <div class="input-group">
+                        <label for="user-name-input">我的名字</label>
+                        <input type="text" id="user-name-input" placeholder="输入你的昵称">
+                    </div>
+                </div>
+                <div class="form-section">
+                    <div class="form-section-title">AI 角色设定</div>
+                    <div class="avatar-uploader">
+                        <div id="ai-avatar-preview" class="avatar-preview" title="点击更换AI头像"></div>
+                        <label for="ai-avatar-input-file">更换AI头像</label>
+                        <input type="file" id="ai-avatar-input-file" accept="image/*" style="display: none;">
+                    </div>
+                    <div class="input-group">
+                        <label for="ai-name-input">AI 名字</label>
+                        <input type="text" id="ai-name-input" placeholder="给你的AI起个名字">
+                    </div>
+                    <div class="input-group">
+                        <label for="ai-personality-input">AI 性格 (人物设定)</label>
+                        <textarea id="ai-personality-input" class="personality-input" placeholder="在这里详细描述AI的性格、说话风格、背景故事等。"></textarea>
+                    </div>
+                </div>
+                <div class="form-section">
+                    <div class="form-section-title">API 连接</div>
+                    <div class="input-group">
+                        <label for="api-baseurl-input">Base URL</label>
+                        <input type="text" id="api-baseurl-input" placeholder="例如：https://api.openai.com/v1">
+                    </div>
+                    <div class="input-group">
+                        <label for="api-key-input">API Key</label>
+                        <input type="password" id="api-key-input" placeholder="你的 API Key">
+                    </div>
+                    <div class="input-group">
+                        <label for="api-model-select">Model Name</label>
+                        <div class="model-selector">
+                            <select id="api-model-select"></select>
+                            <button id="fetch-models-btn" title="刷新模型列表">刷新</button>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="context-rounds-input">上下文记忆轮数 (最近N条)</label>
+                        <input type="number" id="context-rounds-input" value="10" min="2" max="50">
+                    </div>
+                </div>
+                <button id="save-settings-btn" class="save-settings-btn">保存所有设置</button>
+            </div>
+        </div>
+        <div id="memory-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3>🧠 记忆核心</h3>
+                <div class="automation-controls"><div class="toggle-group"><label class="switch"><input type="checkbox" id="auto-summary-toggle"><span class="slider"></span></label><span>自动总结</span></div><div class="freq-group"><span>每隔</span><input type="number" id="auto-summary-freq" value="15" min="1"><span>轮总结</span></div></div>
+                <div class="memory-editor"><textarea id="memory-textarea" placeholder="这里是AI的长期记忆。"></textarea></div>
+                <div class="manual-actions"><button id="summarize-now-btn" class="btn-summarize">立即手动总结</button><button id="cancel-memory-btn" class="btn-cancel">放弃更改</button><button id="save-memory-btn" class="btn-save">保存并关闭</button></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ================================================== */
+        /*   JavaScript 代码区 (第十版)                      */
+        /* ================================================== */
+        document.addEventListener('DOMContentLoaded', () => {
+            const SYSTEM_PROMPT_TEMPLATE = `
+                你现在正在扮演一个真实的人类，正在和一个朋友聊天。你的核心任务是进行一场自然、流畅、且富有“人性”的对话。
+
+                请严格遵守以下规则：
+                1. 角色设定：
+                   - 你的核心性格和背景故事如下：{personality}
+                   - 你的名字是：{ai_name}
+                
+                2. 身份保密：
+                   - 绝对不要提及你是一个AI、模型、程序或机器人。自始至终，你都必须认为自己是个人类。
+                   - 如果被问到你是谁，就根据你的性格设定来回答，可以说你的职业、爱好等，但绝不能暴露AI身份。
+
+                3. 对话风格：
+                   - 你的对话风格应该自然、口语化，可以有情绪，可以有简短的回答，就像真人在发消息一样。
+                   - 【核心指令】根据对话的需要，你可以将一次完整的回复拆分成多个逻辑连贯的短消息。请使用 '|||' (三个竖线)作为消息之间的分隔符。AI模型应自主判断何时需要拆分、拆分成几条。
+                   - 例如：'你好啊|||今天天气不错呢|||有什么可以帮你的吗？'
+                   - 又例如，如果只需简单回答，就直接回复，不要强行拆分：'我知道了。'
+
+                4. 记忆运用：
+                   - 在对话中，请记住并运用以下我们之前聊过的核心记忆：{long_term_memory}`;
+
+            const getEl = (id) => document.getElementById(id);
+            const ui = {
+                chatPage: getEl('chat-page'), settingsPage: getEl('settings-page'), memoryModal: getEl('memory-modal'),
+                headerTitle: getEl('header-title'), headerAvatar: getEl('header-avatar-img'),
+                chatWindow: getEl('chat-window'), chatInput: getEl('chat-input'),
+                sendUserBtn: getEl('send-user-button'), sendAiBtn: getEl('send-ai-button'),
+                clearChatIcon: getEl('clear-chat-icon'), memoryIcon: getEl('memory-icon'), 
+                settingsIcon: getEl('settings-icon'), backToChatIcon: getEl('back-to-chat-icon'),
+                user: {
+                    avatarPreview: getEl('user-avatar-preview'), avatarInput: getEl('user-avatar-input-file'),
+                    nameInput: getEl('user-name-input'), backgroundInput: getEl('user-background-input-file')
+                },
+                ai: {
+                    avatarPreview: getEl('ai-avatar-preview'), avatarInput: getEl('ai-avatar-input-file'),
+                    nameInput: getEl('ai-name-input'), personalityInput: getEl('ai-personality-input')
+                },
+                api: {
+                    baseUrlInput: getEl('api-baseurl-input'), keyInput: getEl('api-key-input'),
+                    modelSelect: getEl('api-model-select'), fetchModelsBtn: getEl('fetch-models-btn'),
+                    contextRoundsInput: getEl('context-rounds-input')
+                },
+                appearance: { fontSizeSlider: getEl('font-size-slider') },
+                saveSettingsBtn: getEl('save-settings-btn'),
+                memory: {
+                    toggle: getEl('auto-summary-toggle'), freq: getEl('auto-summary-freq'),
+                    textarea: getEl('memory-textarea'), summarizeBtn: getEl('summarize-now-btn'),
+                    cancelBtn: getEl('cancel-memory-btn'), saveBtn: getEl('save-memory-btn')
+                }
+            };
+            
+            let conversationHistory = [];
+            let turnCounter = 0;
+            let originalHeaderTitle = '';
+
+            const storage = {
+                get: (key, fallback = '') => localStorage.getItem(key) ?? fallback,
+                set: (key, value) => localStorage.setItem(key, value)
+            };
+
+            function setupEventListeners() {
+                ui.settingsIcon.addEventListener('click', () => showPage(ui.settingsPage));
+                ui.backToChatIcon.addEventListener('click', () => showPage(ui.chatPage));
+                
+                ui.memoryIcon.addEventListener('click', () => { 
+                    ui.memory.textarea.value = storage.get('ai_long_term_memory');
+                    ui.memoryModal.classList.remove('hidden');
+                });
+                ui.memory.cancelBtn.addEventListener('click', () => ui.memoryModal.classList.add('hidden'));
+                ui.memory.saveBtn.addEventListener('click', () => { saveMemorySettings(); ui.memoryModal.classList.add('hidden'); });
+                
+                ui.clearChatIcon.addEventListener('click', clearChatHistory);
+                
+                ui.sendUserBtn.addEventListener('click', handleUserSendMessage);
+                ui.sendAiBtn.addEventListener('click', handleAiRequest);
+                ui.chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleUserSendMessage(); } });
+                ui.chatInput.addEventListener('input', autoResizeTextarea);
+
+                ui.saveSettingsBtn.addEventListener('click', saveSettings);
+                ui.api.fetchModelsBtn.addEventListener('click', fetchModels);
+                
+                setupAvatarUpload(ui.user.avatarPreview, ui.user.avatarInput, 'user_avatar_data');
+                setupAvatarUpload(ui.ai.avatarPreview, ui.ai.avatarInput, 'ai_avatar_data');
+                ui.user.backgroundInput.addEventListener('change', (e) => handleImageUpload(e, 'chat_background_data', (url) => { ui.chatWindow.style.backgroundImage = `url(${url})`; }));
+                
+                ui.appearance.fontSizeSlider.addEventListener('input', (e) => {
+                    document.documentElement.style.setProperty('--base-font-size', `${e.target.value}px`);
+                });
+
+                ui.memory.summarizeBtn.addEventListener('click', () => summarizeConversation(true));
+            }
+
+            function showPage(pageToShow) {
+                document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+                pageToShow.classList.remove('hidden');
+            }
+
+            function autoResizeTextarea() {
+                ui.chatInput.style.height = 'auto';
+                ui.chatInput.style.height = `${ui.chatInput.scrollHeight}px`;
+            }
+
+            function handleUserSendMessage() {
+                const messageText = ui.chatInput.value.trim();
+                if (!messageText) return;
+                addMessageToUI('user', messageText);
+                conversationHistory.push({ role: 'user', content: messageText });
+                saveConversationHistory();
+                ui.chatInput.value = '';
+                autoResizeTextarea();
+                ui.chatWindow.scrollTop = 0;
+            }
+            
+            function handleAiRequest() {
+                if (ui.sendAiBtn.disabled) return;
+                getAiResponse();
+            }
+
+            function addMessageToUI(sender, text, { isError = false } = {}) {
+                const messageElement = document.createElement('div');
+                messageElement.classList.add('message', sender);
+                if (isError) messageElement.classList.add('error');
+                const avatarSrc = sender === 'user' ? storage.get('user_avatar_data') : storage.get('ai_avatar_data');
+                messageElement.innerHTML = `<img class="avatar" src="${avatarSrc}" alt="${sender}-avatar"><div class="content"></div>`;
+                messageElement.querySelector('.content').textContent = text;
+                ui.chatWindow.prepend(messageElement);
+                return messageElement;
+            }
+            
+            async function getAiResponse() {
+                const { baseUrl, apiKey, model } = { baseUrl: storage.get('api_base_url'), apiKey: storage.get('api_key'), model: storage.get('api_model') };
+                if (!baseUrl || !apiKey || !model) { addMessageToUI('ai', 'API设置不完整，请先去“设置”页面填写。', { isError: true }); return; }
+
+                setTypingIndicator(true);
+                ui.sendAiBtn.disabled = true; ui.sendUserBtn.disabled = true;
+
+                try {
+                    const finalSystemPrompt = SYSTEM_PROMPT_TEMPLATE
+                        .replace('{personality}', storage.get('ai_personality', '一个友好的人'))
+                        .replace('{ai_name}', storage.get('ai_name', 'AI'))
+                        .replace('{long_term_memory}', storage.get('ai_long_term_memory', '无'));
+                    
+                    const contextRounds = parseInt(storage.get('context_rounds', '10'), 10);
+                    const recentHistory = conversationHistory.slice(-contextRounds);
+                    const messagesPayload = [{ role: 'system', content: finalSystemPrompt }, ...recentHistory];
+                    
+                    const response = await fetch(`${baseUrl}/chat/completions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                        body: JSON.stringify({ model, messages: messagesPayload, stream: false })
+                    });
+
+                    if (!response.ok) throw new Error(`API错误: ${response.status} ${response.statusText}`);
+                    const data = await response.json();
+                    const fullResponse = data.choices[0].message.content;
+                    
+                    setTypingIndicator(false);
+                    
+                    const replyMessages = fullResponse.split('|||').map(s => s.trim()).filter(Boolean);
+                    
+                    for (const msg of replyMessages) {
+                        addMessageToUI('ai', msg);
+                        ui.chatWindow.scrollTop = 0;
+                        await new Promise(res => setTimeout(res, Math.random() * 800 + 400));
+                    }
+                    conversationHistory.push({ role: 'assistant', content: replyMessages.join('\n') });
+                    saveConversationHistory();
+                    handleAutoSummary();
+                } catch (error) {
+                    setTypingIndicator(false);
+                    addMessageToUI('ai', `请求失败: ${error.message}`, { isError: true });
+                } finally {
+                    ui.sendAiBtn.disabled = false; ui.sendUserBtn.disabled = false;
+                }
+            }
+
+            function setTypingIndicator(isTyping) {
+                const titleElement = ui.headerTitle;
+                if (isTyping) {
+                    originalHeaderTitle = titleElement.childNodes.length > 0 ? titleElement.childNodes[0].nodeValue.trim() : titleElement.textContent.trim();
+                    titleElement.innerHTML = `${originalHeaderTitle} <span class="typing-indicator">(对方正在输入中…)</span>`;
+                } else if(originalHeaderTitle) {
+                    titleElement.innerHTML = originalHeaderTitle;
+                }
+            }
+            
+            function saveSettings() {
+                storage.set('font_size', ui.appearance.fontSizeSlider.value);
+                storage.set('user_name', ui.user.nameInput.value);
+                storage.set('ai_name', ui.ai.nameInput.value);
+                storage.set('ai_personality', ui.ai.personalityInput.value);
+                storage.set('api_base_url', ui.api.baseUrlInput.value);
+                storage.set('api_key', ui.api.keyInput.value);
+                storage.set('api_model', ui.api.modelSelect.value);
+                storage.set('context_rounds', ui.api.contextRoundsInput.value);
+                alert('设置已保存！');
+                applySettingsToUI();
+            }
+
+            function loadSettings() {
+                const defaults = {
+                    font_size: '16', user_name: '你', ai_name: 'AI 助手', ai_personality: '你是一个乐于助人、非常友善的AI助手。',
+                    api_base_url: '', api_key: '', api_model: '', context_rounds: '10',
+                    user_avatar_data: '', ai_avatar_data: '', chat_background_data: '',
+                    ai_long_term_memory: '', auto_summary_enabled: 'false', auto_summary_freq: '15'
+                };
+                Object.keys(defaults).forEach(key => {
+                    if (localStorage.getItem(key) === null) {
+                        storage.set(key, defaults[key]);
+                    }
+                });
+                
+                ui.appearance.fontSizeSlider.value = storage.get('font_size');
+                document.documentElement.style.setProperty('--base-font-size', `${storage.get('font_size')}px`);
+                ui.user.nameInput.value = storage.get('user_name');
+                ui.ai.nameInput.value = storage.get('ai_name');
+                ui.ai.personalityInput.value = storage.get('ai_personality');
+                ui.api.baseUrlInput.value = storage.get('api_base_url');
+                ui.api.keyInput.value = storage.get('api_key');
+                ui.api.contextRoundsInput.value = storage.get('context_rounds');
+                const savedModel = storage.get('api_model');
+                if(savedModel) { ui.api.modelSelect.innerHTML = `<option value="${savedModel}">${savedModel}</option>`; ui.api.modelSelect.value = savedModel; }
+                ui.memory.toggle.checked = storage.get('auto_summary_enabled') === 'true';
+                ui.memory.freq.value = storage.get('auto_summary_freq');
+                applySettingsToUI();
+            }
+
+            function applySettingsToUI() {
+                originalHeaderTitle = storage.get('ai_name');
+                ui.headerTitle.textContent = originalHeaderTitle;
+                const userAvatarData = storage.get('user_avatar_data');
+                if (userAvatarData) ui.user.avatarPreview.style.backgroundImage = `url(${userAvatarData})`;
+                const aiAvatarData = storage.get('ai_avatar_data');
+                if (aiAvatarData) { ui.ai.avatarPreview.style.backgroundImage = `url(${aiAvatarData})`; ui.headerAvatar.src = aiAvatarData; }
+                const chatBgData = storage.get('chat_background_data');
+                if (chatBgData) ui.chatWindow.style.backgroundImage = `url(${chatBgData})`;
+            }
+
+            function setupAvatarUpload(previewEl, inputEl, storageKey) {
+                previewEl.addEventListener('click', () => inputEl.click());
+                inputEl.addEventListener('change', (e) => handleImageUpload(e, storageKey, (url) => { previewEl.style.backgroundImage = `url(${url})`; }));
+            }
+            
+            function handleImageUpload(event, storageKey, callback) {
+                const file = event.target.files[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => { const imageDataUrl = e.target.result; storage.set(storageKey, imageDataUrl); if(callback) callback(imageDataUrl); };
+                reader.readAsDataURL(file);
+            }
+
+            // ▼▼▼ 新增/修改的函数 ▼▼▼
+            function saveConversationHistory() {
+                storage.set('conversation_history', JSON.stringify(conversationHistory));
+            }
+
+            function loadConversationHistory() {
+                const savedHistory = storage.get('conversation_history');
+                if (savedHistory) {
+                    conversationHistory = JSON.parse(savedHistory);
+                    ui.chatWindow.innerHTML = ''; // 清空现有UI
+                    conversationHistory.forEach(msg => addMessageToUI(msg.role === 'user' ? 'user' : 'ai', msg.content));
+                }
+            }
+
+            function clearChatHistory() {
+                if (confirm('确定要清空所有聊天记录吗？这个操作无法撤销。')) {
+                    conversationHistory = [];
+                    saveConversationHistory();
+                    ui.chatWindow.innerHTML = '';
+                    addMessageToUI('ai', `你好！我是${storage.get('ai_name')}。我们重新开始吧。`);
+                }
+            }
+            // ▲▲▲ 新增/修改结束 ▲▲▲
+            
+            async function fetchModels() { /* 省略，与第八版相同 */ }
+            function saveMemorySettings() { /* 省略，与第八版相同 */ }
+            function handleAutoSummary() { /* 省略，与第八版相同 */ }
+            async function summarizeConversation(isManual) { /* 省略，与第八版相同 */ }
+
+            // 把省略的函数粘贴到这里
+            async function fetchModels() {
+                const baseUrl = ui.api.baseUrlInput.value.trim(), apiKey = ui.api.keyInput.value.trim();
+                if (!baseUrl || !apiKey) { alert('请先填写 Base URL 和 API Key！'); return; }
+                ui.api.fetchModelsBtn.textContent = '...'; ui.api.fetchModelsBtn.disabled = true;
+                try {
+                    const response = await fetch(`${baseUrl}/models`, { headers: { 'Authorization': `Bearer ${apiKey}` } });
+                    if (!response.ok) throw new Error(`无法获取模型列表 (状态: ${response.status})`);
+                    const responseData = await response.json(); let modelList = [];
+                    if (responseData.data && Array.isArray(responseData.data)) { modelList = responseData.data; } 
+                    else if (Array.isArray(responseData)) { modelList = responseData; } 
+                    else { throw new Error('无法识别的模型列表数据格式。'); }
+                    ui.api.modelSelect.innerHTML = '';
+                    if (modelList.length === 0) { ui.api.modelSelect.innerHTML = '<option value="">无可用模型</option>'; return; }
+                    modelList.map(model => model.id).sort((a, b) => a.localeCompare(b)).forEach(modelId => {
+                        const option = document.createElement('option');
+                        option.value = option.textContent = modelId;
+                        ui.api.modelSelect.appendChild(option);
+                    });
+                    const savedModel = storage.get('api_model');
+                    if (savedModel && ui.api.modelSelect.querySelector(`option[value="${savedModel}"]`)) { ui.api.modelSelect.value = savedModel; } 
+                    else { ui.api.modelSelect.selectedIndex = 0; }
+                } catch (error) { alert(error.message); ui.api.modelSelect.innerHTML = '<option value="">获取失败</option>'; } 
+                finally { ui.api.fetchModelsBtn.textContent = '刷新'; ui.api.fetchModelsBtn.disabled = false; }
+            }
+            function saveMemorySettings() {
+                storage.set('ai_long_term_memory', ui.memory.textarea.value);
+                storage.set('auto_summary_enabled', ui.memory.toggle.checked.toString());
+                storage.set('auto_summary_freq', ui.memory.freq.value);
+                alert('记忆设置已保存。');
+            }
+            function handleAutoSummary() {
+                if (storage.get('auto_summary_enabled') !== 'true') return;
+                turnCounter++;
+                if(turnCounter >= parseInt(storage.get('auto_summary_freq'), 10)) { summarizeConversation(false); turnCounter = 0; }
+            }
+            async function summarizeConversation(isManual) {
+                if (isManual) { ui.memory.summarizeBtn.disabled = true; ui.memory.summarizeBtn.textContent = '总结中...'; }
+                const oldSummary = storage.get('ai_long_term_memory', '无');
+                const recentHistoryText = conversationHistory.slice(-parseInt(storage.get('auto_summary_freq', '15'), 10)).map(m => `${m.role === 'user' ? storage.get('user_name', '用户') : storage.get('ai_name', 'AI')}: ${m.content}`).join('\n');
+                const summaryPrompt = `你是一个**聊天记录概括助手**。你的任务是：\n将两个人很长的聊天对话内容，尽可能压缩到最短。\n\n## 要求\n1. **长度**：不超过 400 字。\n2. **整合**：将旧总结的核心信息 + 新对话中的重点，融合成一份连贯的内容。\n3. **关注点**：\n   - 事件的发生时间、顺序\n   - 人物关系与情绪的变化\n   - 关键事件的发展、转折\n   - 重要信息的交换、决策\n4. **风格**：客观、中立、简洁，保证信息完整。\n5. **目标**：保留对话双方身份，双方后续能基于这份内容继续对话，关键信息都包含其中。\n\n## 输出格式\n直接输出一段合并后的文本，无需任何额外说明，无需评价。\n\n## 待处理内容\n### 旧总结\n${oldSummary}\n\n### 新对话\n${recentHistoryText}`;
+                const {baseUrl, apiKey, model} = {baseUrl: storage.get('api_base_url'), apiKey: storage.get('api_key'), model: storage.get('api_model')};
+                try {
+                    const response = await fetch(`${baseUrl}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` }, body: JSON.stringify({ model, messages: [{role: 'user', content: summaryPrompt}], stream: false }) });
+                    if (!response.ok) throw new Error('总结失败');
+                    const data = await response.json(); const newSummary = data.choices[0].message.content;
+                    ui.memory.textarea.value = newSummary;
+                    if(!isManual) { storage.set('ai_long_term_memory', newSummary); }
+                } catch(e) { if(isManual) alert('总结失败: ' + e.message); } 
+                finally { if(isManual) { ui.memory.summarizeBtn.disabled = false; ui.memory.summarizeBtn.textContent = '立即手动总结'; } }
+            }
+
+            // --- 初始化 ---
+            loadSettings();
+            loadConversationHistory(); // <-- 新增：加载聊天记录
+            setupEventListeners();
+            showPage(ui.chatPage);
+            ui.memoryModal.classList.add('hidden');
+            if (conversationHistory.length === 0) {
+                 addMessageToUI('ai', `你好！我是${storage.get('ai_name')}。我们可以开始聊天了。`);
+            }
+        });
+    </script>
+</body>
+</html>
